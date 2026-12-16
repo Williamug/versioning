@@ -1,13 +1,9 @@
 .idea
 .phpunit.cache
+build/
 composer.lock
 coverage/
-docs/
-phpunit.xml
-phpunit.xml.dist
 phpstan.neon
+phpunit.xml
 testbench.yaml
 vendor/
-node_modules/
-build/report.junit.xml
-coverage/

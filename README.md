@@ -3,328 +3,154 @@
 [![Latest Version on Packagist](https://img.shields.io/packagist/v/williamug/versioning.svg?style=flat-square)](https://packagist.org/packages/williamug/versioning)
 [![GitHub Tests Action Status](https://img.shields.io/github/actions/workflow/status/williamug/versioning/run-tests.yml?branch=main&label=tests&style=flat-square)](https://github.com/williamug/versioning/actions?query=workflow%3Arun-tests+branch%3Amain)
 [![Total Downloads](https://img.shields.io/packagist/dt/williamug/versioning.svg?style=flat-square)](https://packagist.org/packages/williamug/versioning)
-[![License](https://img.shields.io/packagist/l/williamug/versioning.svg?style=flat-square)](https://github.com/williamug/versioning/blob/master/LICENSE.md)
+[![License](https://img.shields.io/packagist/l/williamug/versioning.svg?style=flat-square)](LICENSE.md)
 
-A robust PHP package that helps you display your application's version by leveraging Git tags. Features include caching, multiple format options, error handling, and support for both Laravel and vanilla PHP applications.
+Display the version of your Laravel application. It is read from git tags, from version files when you deploy without git, or from a deployment history in your database.
 
-**Works with Laravel and vanilla PHP!**
-
-> **Quick Links:**
-> - **Vanilla PHP**: [VANILLA-PHP-USAGE.md](VANILLA-PHP-USAGE.md) - Standalone usage without Laravel
-> - **FTP Deployment**: [FTP-DEPLOYMENT.md](FTP-DEPLOYMENT.md) - Deploy via FTP without git
-
-## Features
-
-- **Multiple Version Formats**: Tag, full, commit hash, or tag with commit
-- **Performance**: Built-in caching support to minimize Git command executions
-- **Secure**: Proper input sanitization and error handling
-- **Laravel Integration**: Seamless integration with Laravel's facade and Blade directives
-- **Vanilla PHP Support**: Works standalone without any framework
-- **Configurable**: Extensive configuration options
-- **FTP Deployment Support**: Works with deployments that don't include git history
-- **Well-tested**: Comprehensive test coverage
+```blade
+<footer>MyApp @app_version</footer> {{-- MyApp v1.0.0 --}}
+```
 
 ## Requirements
 
 - PHP 8.2 or higher
-- Laravel 10.x, 11.x, or 12.x (for Laravel integration) or vanilla PHP
-- Git installed on your system
-- Optional: Laravel Cache for caching (automatically available in Laravel)
+- Laravel 10, 11, 12 or 13
+
+Upgrading from v3? See [UPGRADING.md](UPGRADING.md).
 
 ## Installation
-
-Install the package via Composer:
 
 ```bash
 composer require williamug/versioning
 ```
 
-### Laravel Configuration (Optional)
-
-Publish the configuration file:
+Optionally publish the config file:
 
 ```bash
 php artisan vendor:publish --tag="versioning-config"
 ```
 
-This creates `config/versioning.php` where you can customize:
-
-```php
-return [
-    'repository_path' => base_path(),
-    'cache' => [
-        'enabled' => true,
-        'ttl' => 3600, // 1 hour
-        'key' => 'app_version',
-    ],
-    'fallback_version' => env('APP_VERSION', 'dev'),
-    'format' => 'tag',
-    'include_prefix' => true,
-];
-```
-
 ## Usage
 
-### Vanilla PHP
-
-#### Option 1: Using the Helper Function (Simplest)
-
-```php
-require __DIR__ . '/vendor/autoload.php';
-
-// Simple usage
-echo app_version(); // v1.0.0
-
-// Different formats
-echo app_version('tag');        // v1.0.0
-echo app_version('full');       // v1.0.0-5-g123abc
-echo app_version('commit');     // 123abc
-echo app_version('tag-commit'); // v1.0.0-123abc
-```
-
-#### Option 2: Using the Standalone Class (More Features)
+| Format       | Facade                        | Blade                         | Example              |
+|--------------|-------------------------------|-------------------------------|----------------------|
+| `tag`        | `Versioning::tag()`           | `@app_version_tag`            | `v1.0.0`             |
+| `full`       | `Versioning::full()`          | `@app_version_full`           | `v1.0.0-5-gabc1234`  |
+| `commit`     | `Versioning::commit()`        | `@app_version_commit`         | `abc1234`            |
+| `tag-commit` | `Versioning::tagWithCommit()` | `@app_version('tag-commit')`  | `v1.0.0-abc1234`     |
 
 ```php
-require __DIR__ . '/vendor/autoload.php';
+use Williamug\Versioning\Facades\Versioning;
 
-use Williamug\Versioning\StandaloneVersioning;
+Versioning::tag();
 
-// Configure (optional)
-StandaloneVersioning::setRepositoryPath(__DIR__);
-StandaloneVersioning::setFallbackVersion('1.0.0');
-StandaloneVersioning::setCaching(true, 3600);
-StandaloneVersioning::setIncludePrefix(true);
-
-// Get version
-echo StandaloneVersioning::tag();           // v1.0.0
-echo StandaloneVersioning::full();          // v1.0.0-5-g123abc
-echo StandaloneVersioning::commit();        // 123abc
-echo StandaloneVersioning::tagWithCommit(); // v1.0.0-123abc
-
-// Clear cache when needed
-StandaloneVersioning::clearCache();
+app_version();         // the default format from the config
+app_version('commit');
 ```
 
-See [VANILLA-PHP-USAGE.md](VANILLA-PHP-USAGE.md) for complete standalone usage guide.
+`full` shows the number of commits since the tag, and equals `tag` when there are none or when it is unknown. `commit` is `null` when the commit is unknown.
 
-### Laravel
+## Where the version comes from
 
-#### Using the Facade
+The first source that has a version is used. Its tag and commit are never mixed with those of another source.
 
-```php
-use Williamug\Versioning\Versioning;
+1. **Database**, if enabled
+2. **Version files**: `version.txt` and the optional `commit.txt`
+3. **Git**: the latest tag
+4. **composer.json**: its `version` field
+5. **Fallback**: `APP_VERSION` from your `.env`, or `dev`
 
-// Get version tag
-Versioning::tag(); // v1.0.0
+If a source fails, for example because the database is down, the error is reported and the next source is used.
 
-// Get full version info
-Versioning::full(); // v1.0.0-5-g123abc
+### Deploying without git
 
-// Get commit hash
-Versioning::commit(); // 123abc
+Add this to your deployment workflow, before the files are uploaded:
 
-// Get tag with commit
-Versioning::tagWithCommit(); // v1.0.0-123abc
-
-// Clear version cache
-Versioning::clearCache();
+```bash
+echo "v1.0.0" > version.txt
+git rev-parse --short HEAD > commit.txt
 ```
 
-#### Using Blade Directives
+### Deployment history in the database
 
-```blade
-{{-- Simple tag version --}}
-<footer>
-    Version: @app_version_tag
-</footer>
-
-{{-- Full version info --}}
-<div>
-    Build: @app_version_full
-</div>
-
-{{-- Just the commit hash --}}
-<div>
-    Commit: @app_version_commit
-</div>
-
-{{-- Custom format --}}
-<div>
-    Version: @app_version('tag-commit')
-</div>
+```bash
+php artisan vendor:publish --tag="versioning-migrations"
+php artisan migrate
 ```
-
-#### Using the Helper Function
-
-```php
-// In your controllers or views
-$version = app_version();
-$commit = app_version('commit');
-```
-
-## Configuration Options
-
-### Repository Path
-
-Specify where your `.git` directory is located:
-
-```php
-'repository_path' => base_path(), // or any absolute path
-```
-
-### Caching
-
-Enable caching to improve performance:
-
-```php
-'cache' => [
-    'enabled' => true,
-    'ttl' => 3600, // Cache for 1 hour
-    'key' => 'app_version',
-],
-```
-
-### Fallback Version
-
-Set a default version when Git is unavailable:
-
-```php
-'fallback_version' => env('APP_VERSION', 'dev'),
-```
-
-You can set this in your `.env`:
 
 ```env
-APP_VERSION=v1.0.0
+VERSIONING_USE_DATABASE=true
 ```
 
-### Version Format
+A new `version.txt` is now recorded automatically the first time the version is read after a deployment. Set `VERSIONING_AUTO_SYNC=false` to turn that off.
 
-Choose default format:
+You can also record a version yourself. It stays current until the next deployment changes the version files:
+
+```bash
+php artisan version:store v1.0.0 --commit=abc1234 --release="Spring release"
+```
 
 ```php
-'format' => 'tag', // Options: 'tag', 'full', 'commit', 'tag-commit'
+use Williamug\Versioning\Models\AppVersion;
+
+AppVersion::store('v1.0.0', commit: 'abc1234', metadata: ['environment' => 'production']);
+
+AppVersion::current();
+AppVersion::latest('deployed_at')->get(); // the history
 ```
 
-### Version Prefix
+To use your own model, extend `AppVersion` and set it as `model` in the config.
 
-Control whether to include 'v' prefix:
+## Caching
 
-```php
-'include_prefix' => false, // Displays: 1.0.0 instead of v1.0.0
+The version is cached for an hour. New version files and versions stored with `version:store` or the model take effect immediately.
+
+When you deploy with git, clear the cached version in your deployment script:
+
+```bash
+php artisan version:clear
 ```
 
-## Error Handling
+## Environment variables
 
-The package gracefully handles errors:
+| Variable                    | Default | Purpose                                     |
+|-----------------------------|---------|---------------------------------------------|
+| `APP_VERSION`               | `dev`   | Shown when no version can be found          |
+| `VERSIONING_FORMAT`         | `tag`   | Format used by `app_version()`              |
+| `VERSIONING_INCLUDE_PREFIX` | `true`  | `false` shows `1.0.0` instead of `v1.0.0`   |
+| `VERSIONING_CACHE_ENABLED`  | `true`  | Cache the version                           |
+| `VERSIONING_CACHE_TTL`      | `3600`  | Cache lifetime in seconds                   |
+| `VERSIONING_USE_DATABASE`   | `false` | Read versions from the database             |
+| `VERSIONING_AUTO_SYNC`      | `true`  | Record new version files in the database    |
 
-- Returns fallback version if Git is not installed
-- Returns fallback version if not in a Git repository
-- Returns fallback version if no tags exist
-- Catches and handles all exceptions
+## Troubleshooting
+
+If `dev` is displayed:
+
+- Check that you have a tag (`git tag`) or a `version.txt` in your project root.
+- Run `php artisan version:clear`.
+- Run `git describe --tags` in your project as the user that runs PHP. If git reports "dubious ownership", add your project to that user's `safe.directory` setting.
+- Check that `proc_open` is not disabled in PHP. If it is, use version files.
 
 ## Testing
 
 ```bash
-# Run tests
 composer test
-
-# Run tests with coverage
-composer test-coverage
-
-# Run static analysis
 composer analyse
-
-# Format code
 composer format
-```
-
-## Development
-
-```bash
-# Install dependencies
-composer install
-
-# Run Pint (code formatting)
-vendor/bin/pint
-
-# Run PHPStan (static analysis)
-vendor/bin/phpstan analyse
-
-# Run Pest (tests)
-vendor/bin/pest
-```
-
-## Common Use Cases
-
-### Display Version in Footer
-
-```blade
-<footer class="text-center py-4">
-    <p>MyApp @app_version_tag | Build @app_version_commit</p>
-</footer>
-```
-
-### API Response
-
-```php
-public function version()
-{
-    return response()->json([
-        'version' => Versioning::tag(),
-        'commit' => Versioning::commit(),
-        'build_date' => now(),
-    ]);
-}
-```
-
-### Admin Dashboard
-
-```php
-public function dashboard()
-{
-    return view('admin.dashboard', [
-        'app_version' => Versioning::full(),
-        'git_commit' => Versioning::commit(),
-    ]);
-}
-```
-
-### Clear Cache After Deployment
-
-```php
-// In your deployment script
-Artisan::call('cache:clear');
-Versioning::clearCache();
-```
-
-## Troubleshooting
-
-### "dev" is always displayed
-
-- Ensure you're in a Git repository
-- Ensure Git is installed: `git --version`
-- Ensure you have tags: `git tag`
-- Check your repository path in config
-
-### Create a tag if none exist
-
-```bash
-git tag v1.0.0
-git push origin v1.0.0
 ```
 
 ## Changelog
 
-Please see [CHANGELOG](CHANGELOG.md) for more information on what has changed recently.
+See [CHANGELOG](CHANGELOG.md).
 
 ## Contributing
 
-Please see [CONTRIBUTING](CONTRIBUTING.md) for details.
+See [CONTRIBUTING](CONTRIBUTING.md).
 
-## Security Vulnerabilities
+## Security
 
-Please review [our security policy](../../security/policy) on how to report security vulnerabilities.
+See [our security policy](SECURITY.md).
 
 ## Credits
 
@@ -333,4 +159,4 @@ Please review [our security policy](../../security/policy) on how to report secu
 
 ## License
 
-The MIT License (MIT). Please see [License File](LICENSE.md) for more information.
+The MIT License (MIT). See [License File](LICENSE.md).
