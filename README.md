@@ -62,16 +62,31 @@ The first source that has a version is used. Its tag and commit are never mixed 
 
 If a source fails, for example because the database is down, the error is reported and the next source is used.
 
-### Deploying without git
+### Deploying with FTP
 
-Add this to your deployment workflow, before the files are uploaded:
+FTP deployments usually leave out the `.git` directory, so the server cannot read your tags. Save the tag to a file before uploading instead. Add this once to your GitHub Actions deployment workflow:
 
-```bash
-echo "v1.0.0" > version.txt
-git rev-parse --short HEAD > commit.txt
+```yaml
+- uses: actions/checkout@v4
+  with:
+    fetch-depth: 0 # also downloads the tags
+
+- name: Create version files
+  run: |
+    git describe --tags --abbrev=0 > version.txt
+    git rev-parse --short HEAD > commit.txt
+
+# ...your existing FTP upload step
 ```
 
-### Deployment history in the database
+Every deployment now shows the latest tag, whether it was started by a release, a tag or a push to a branch. You do not need the database or any command on the server.
+
+- Create your first tag before you deploy, because the step fails when there are no tags.
+- If your workflow uploads only certain files, include `version.txt` and `commit.txt`. They belong in your project root, next to `composer.json`.
+
+### Deployment history in the database (optional)
+
+You only need this if you want to keep a record of past deployments.
 
 ```bash
 php artisan vendor:publish --tag="versioning-migrations"
