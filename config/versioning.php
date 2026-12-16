@@ -1,89 +1,84 @@
 <?php
 
+use Williamug\Versioning\Models\AppVersion;
+
 return [
-  /*
+    /*
     |--------------------------------------------------------------------------
-    | Git Repository Path
-    |--------------------------------------------------------------------------
-    |
-    | The path to your git repository. By default, it uses the base path
-    | of your Laravel application. You can customize this if your .git
-    | directory is located elsewhere.
-    |
-    */
-  'repository_path' => base_path(),
-
-  /*
-    |--------------------------------------------------------------------------
-    | Cache Settings
+    | Repository Path
     |--------------------------------------------------------------------------
     |
-    | Enable caching to improve performance by reducing git command executions.
-    | Cache TTL is specified in seconds.
+    | The directory that holds your .git directory, version.txt, commit.txt
+    | and composer.json.
     |
     */
-  'cache' => [
-    'enabled' => env('VERSIONING_CACHE_ENABLED', true),
-    'ttl' => env('VERSIONING_CACHE_TTL', 3600), // 1 hour
-    'key' => 'app_version',
-  ],
+    'repository_path' => base_path(),
 
-  /*
+    /*
+    |--------------------------------------------------------------------------
+    | Cache
+    |--------------------------------------------------------------------------
+    |
+    | The resolved version is cached for "ttl" seconds. A changed version.txt
+    | or commit.txt, or a newly stored version, takes effect immediately. After
+    | a git based deployment, run "php artisan version:clear".
+    |
+    */
+    'cache' => [
+        'enabled' => env('VERSIONING_CACHE_ENABLED', true),
+        'ttl' => env('VERSIONING_CACHE_TTL', 3600),
+        'key' => 'app_version',
+    ],
+
+    /*
     |--------------------------------------------------------------------------
     | Fallback Version
     |--------------------------------------------------------------------------
     |
-    | The version to display when git information is unavailable or
-    | when an error occurs during version retrieval.
+    | Shown when no version can be found.
     |
     */
-  'fallback_version' => env('APP_VERSION', 'dev'),
+    'fallback_version' => env('APP_VERSION', 'dev'),
 
-  /*
+    /*
     |--------------------------------------------------------------------------
-    | Database Storage (Optional)
+    | Database Storage
     |--------------------------------------------------------------------------
     |
-    | Enable database storage for version information. This is useful for
-    | FTP deployments where .git directory is not available. When enabled,
-    | the package will check the database first before falling back to
-    | version files or git.
+    | Keep a history of deployed versions in the app_versions table. Publish
+    | and run the migration before enabling this.
     |
-    | Auto-sync: When enabled, the package will automatically sync version
-    | from version.txt to database on first request after deployment.
-    | This eliminates the need for manual commands or API calls.
-    |
-    | To use this feature:
-    | 1. Publish migration: php artisan vendor:publish --tag="versioning-migrations"
-    | 2. Run migration: php artisan migrate
-    | 3. Enable auto_sync (recommended) or manually store version
+    | With "auto_sync", a new version.txt is recorded automatically the first
+    | time the version is read after a deployment. "model" may be replaced by
+    | your own class, which must extend AppVersion.
     |
     */
-  'use_database' => env('VERSIONING_USE_DATABASE', false),
-  'auto_sync' => env('VERSIONING_AUTO_SYNC', true),
-  'model' => \Williamug\Versioning\Models\AppVersion::class,
+    'use_database' => env('VERSIONING_USE_DATABASE', false),
+    'auto_sync' => env('VERSIONING_AUTO_SYNC', true),
+    'model' => AppVersion::class,
 
-  /*
+    /*
     |--------------------------------------------------------------------------
-    | Version Format
+    | Default Format
     |--------------------------------------------------------------------------
     |
-    | Customize how the version is displayed:
-    | - 'tag' - Show only the tag (e.g., v1.0.0)
-    | - 'tag-commit' - Show tag with commit hash (e.g., v1.0.0-abc1234)
-    | - 'full' - Show full git describe output (e.g., v1.0.0-5-abc1234)
+    | Used by app_version() and @app_version when no format is given:
+    |
+    | - 'tag'         v1.0.0
+    | - 'full'        v1.0.0-5-gabc1234 (git describe)
+    | - 'commit'      abc1234
+    | - 'tag-commit'  v1.0.0-abc1234
     |
     */
-  'format' => env('VERSIONING_FORMAT', 'tag'),
+    'format' => env('VERSIONING_FORMAT', 'tag'),
 
-  /*
+    /*
     |--------------------------------------------------------------------------
     | Include Prefix
     |--------------------------------------------------------------------------
     |
-    | Whether to include the 'v' prefix in version numbers.
-    | Set to false to display '1.0.0' instead of 'v1.0.0'
+    | Set to false to display '1.0.0' instead of 'v1.0.0'.
     |
     */
-  'include_prefix' => true,
+    'include_prefix' => env('VERSIONING_INCLUDE_PREFIX', true),
 ];

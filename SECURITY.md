@@ -6,13 +6,14 @@ We release patches for security vulnerabilities. Currently supported versions:
 
 | Version | Supported          |
 | ------- | ------------------ |
+| 4.x     | :white_check_mark: |
 | 3.x     | :white_check_mark: |
 | 2.x     | :x:                |
 | 1.x     | :x:                |
 
 ## Reporting a Vulnerability
 
-Please report (suspected) security vulnerabilities to **asabawilliamdk@yahoo.com**, create a GitHub issue or submit a pull request.
+Please report (suspected) security vulnerabilities to **asabawilliamdk@yahoo.com**.
 
 Please do not report security vulnerabilities through public GitHub issues.
 
