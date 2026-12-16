@@ -2,6 +2,39 @@
 
 All notable changes to `versioning` will be documented in this file.
 
+## v4.0.0 - 2026-12-16
+
+A rewrite of the package for Laravel only. **This release has breaking changes**, see [UPGRADING.md](https://github.com/Williamug/versioning/blob/v4.0.0/UPGRADING.md).
+
+### Added
+
+* Laravel 13 support
+* `php artisan version:clear`, for deployments that use git
+* `VERSIONING_INCLUDE_PREFIX` environment variable
+* A simple FTP deployment setup in the README that does not need the database
+
+### Changed
+
+* The facade, Blade directives and `app_version()` all find the version the same way: database, version files, git, `composer.json`, fallback
+* `commit()` returns `null` when the commit is unknown
+* `tag-commit` always contains the commit when it is known
+* The `format` option is now used by `app_version()` and `@app_version`
+* Blade directives escape their output
+
+### Fixed
+
+* The old version could be shown for up to two hours after a deployment when using the database
+* Auto-sync overwrote versions stored with `version:store`
+* `app_version()` returned `dev` in web requests
+* A failing cache store broke the page
+
+### Removed
+
+* Support for PHP without Laravel, including `StandaloneVersioning`. Stay on v3 if you need it
+* The `AutoSyncVersionFromFile` middleware. Version files are now synced when the version is read
+
+**Full Changelog**: https://github.com/Williamug/versioning/compare/v3.1.0...v4.0.0
+
 ## v3.1.0 - 2026-02-18
 
 ### What's Changed
